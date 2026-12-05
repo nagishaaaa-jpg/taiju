@@ -1,0 +1,820 @@
+<!DOCTYPE html>
+<html lang="ja" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>DIET QUEST - BMI20攻略ボード</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet">
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Inter"', '"Noto Sans JP"', 'sans-serif'],
+          },
+          colors: {
+            darkbg: '#090d16',
+            cardbg: '#131b2e',
+            cardborder: '#1f2d47',
+            accentOrange: '#f97316',
+            accentGreen: '#10b981',
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    body {
+      background-color: #090d16;
+      color: #f1f5f9;
+      -webkit-tap-highlight-color: transparent;
+      overflow-x: hidden;
+    }
+
+    /* ボス浮遊アニメーション */
+    @keyframes floatBoss {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-6px); }
+    }
+    .boss-float {
+      animation: floatBoss 2.8s ease-in-out infinite;
+    }
+
+    /* ボス被弾シェイクアニメーション */
+    @keyframes hitShake {
+      0% { transform: translate(0, 0) scale(1); filter: brightness(1); }
+      20% { transform: translate(-8px, 4px) scale(0.95); filter: brightness(2.4) sepia(1) hue-rotate(-30deg) saturate(5); }
+      40% { transform: translate(8px, -4px) scale(0.95); filter: brightness(2); }
+      60% { transform: translate(-5px, -2px) scale(0.98); }
+      80% { transform: translate(5px, 2px) scale(0.99); }
+      100% { transform: translate(0, 0) scale(1); filter: brightness(1); }
+    }
+    .boss-hit {
+      animation: hitShake 0.45s cubic-bezier(.36,.07,.19,.97) both;
+    }
+
+    /* ダメージ数値ポップアップ */
+    @keyframes damagePop {
+      0% { opacity: 0; transform: translate(-50%, 10px) scale(0.7); }
+      20% { opacity: 1; transform: translate(-50%, -15px) scale(1.15); }
+      80% { opacity: 1; transform: translate(-50%, -35px) scale(1); }
+      100% { opacity: 0; transform: translate(-50%, -50px) scale(0.9); }
+    }
+    .damage-popup {
+      animation: damagePop 1.2s ease-out forwards;
+      pointer-events: none;
+    }
+
+    /* 斬撃エフェクト */
+    @keyframes slashAnim {
+      0% { opacity: 0; transform: scale(0.5) rotate(-25deg); }
+      30% { opacity: 1; transform: scale(1.1) rotate(-25deg); }
+      100% { opacity: 0; transform: scale(1.3) rotate(-25deg); }
+    }
+    .slash-effect {
+      animation: slashAnim 0.4s ease-out forwards;
+      pointer-events: none;
+    }
+
+    /* スクロールバー調整 */
+    ::-webkit-scrollbar {
+      width: 4px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #090d16;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #1f2d47;
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body class="min-h-screen pb-16 selection:bg-orange-500 selection:text-white">
+
+  <!-- トースト通知 -->
+  <div id="toast" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 transition-all duration-300 opacity-0 -translate-y-4 pointer-events-none w-[90%] max-w-sm">
+    <div class="bg-slate-800/95 backdrop-blur-md border border-orange-500/50 text-white px-4 py-3 rounded-2xl shadow-2xl flex items-center gap-3">
+      <span id="toast-icon" class="text-xl">⚔️</span>
+      <p id="toast-msg" class="text-sm font-bold leading-snug"></p>
+    </div>
+  </div>
+
+  <!-- メインコンテナ -->
+  <div class="max-w-md mx-auto px-4 pt-4 space-y-4">
+
+    <!-- ヘッダー -->
+    <header class="flex items-center justify-between">
+      <div class="flex items-center gap-2">
+        <span class="inline-flex items-center justify-center w-8 h-8 rounded-xl bg-gradient-to-br from-orange-500 to-amber-600 text-white font-black text-sm shadow-lg shadow-orange-500/20">
+          DQ
+        </span>
+        <div>
+          <h1 class="text-base font-extrabold tracking-tight text-white flex items-center gap-1.5">
+            DIET QUEST
+            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">BMI20攻略</span>
+          </h1>
+          <p class="text-[11px] text-slate-400">170cm / スタート 74.0kg → 目標 57.8kg未満</p>
+        </div>
+      </div>
+      <button type="button" onclick="openHistoryModal()" class="text-xs font-semibold px-3 py-1.5 rounded-xl bg-cardbg border border-cardborder text-slate-300 hover:border-orange-500/50 transition active:scale-95">
+        履歴・設定
+      </button>
+    </header>
+
+    <!-- イエローカード防衛ライン警告 -->
+    <div id="yellow-card-banner" class="hidden bg-gradient-to-r from-orange-950/90 to-red-950/90 border border-orange-500/70 rounded-2xl p-3.5 shadow-lg shadow-orange-900/20">
+      <div class="flex items-start gap-3">
+        <span class="text-2xl leading-none mt-0.5">🚨</span>
+        <div class="flex-1">
+          <div class="flex items-center justify-between">
+            <h2 class="text-xs font-extrabold text-orange-400 tracking-wide">イエローカード防衛ライン超過！</h2>
+            <span id="rebound-diff" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-orange-500/20 text-orange-300">+1.2kg</span>
+          </div>
+          <p class="text-xs text-slate-200 mt-1 leading-relaxed">
+            最低体重（<span id="min-weight-text" class="font-bold text-emerald-400">74.0kg</span>）から増えすぎ注意！今日から<span class="font-bold text-orange-300 underline decoration-orange-500">72時間限定・おにぎり5個以内＆プロテイン</span>で即撃退しよう！
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <!-- ① ボスバトルアリーナ -->
+    <section class="relative bg-gradient-to-b from-cardbg to-[#0d1424] border border-cardborder rounded-3xl p-3.5 shadow-xl overflow-hidden">
+      <!-- 背景装飾ドット -->
+      <div class="absolute inset-0 opacity-10 pointer-events-none" style="background-image: radial-gradient(#f97316 1px, transparent 1px); background-size: 16px 16px;"></div>
+
+      <!-- ステージ情報バー -->
+      <div class="relative flex items-center justify-between mb-1">
+        <span id="stage-badge" class="text-[11px] font-extrabold px-2.5 py-0.5 rounded-xl bg-orange-500/20 text-orange-400 border border-orange-500/40">
+          STAGE 1 / 4
+        </span>
+        <span class="text-[11px] font-bold text-slate-300">
+          次の突破ライン: <strong id="stage-target-text" class="text-emerald-400 text-xs">69.9 kg</strong>
+        </span>
+      </div>
+
+      <!-- ボスビジュアル＆ダメージ演出エリア（コンパクト横並びレイアウト） -->
+      <div class="relative flex items-center gap-3 py-1.5">
+        <!-- 斬撃エフェクト -->
+        <div id="slash-vfx" class="hidden absolute left-4 z-20 w-36 h-1.5 bg-gradient-to-r from-transparent via-orange-400 to-white rounded-full shadow-[0_0_15px_#f97316]"></div>
+        <!-- ダメージポップアップ -->
+        <div id="damage-popup-container" class="absolute top-1/2 left-16 z-30"></div>
+
+        <!-- ボスSVGアイコン -->
+        <div id="boss-avatar" class="boss-float w-24 h-24 shrink-0 flex items-center justify-center transition-transform"></div>
+
+        <div class="flex-1 min-w-0">
+          <h2 id="boss-name" class="text-base font-black text-white tracking-wide truncate">おにぎりゴーレム</h2>
+          <p id="boss-subtitle" class="text-[11px] text-slate-400 mt-0.5 leading-snug">70kgの壁を守護するレンガの巨人</p>
+
+          <!-- ボスHPゲージ -->
+          <div class="mt-2 bg-darkbg/80 p-2 rounded-xl border border-slate-800">
+            <div class="flex items-end justify-between text-[11px] mb-1">
+              <span class="font-bold text-slate-300 flex items-center gap-1">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                HP
+              </span>
+              <div class="text-right">
+                <span id="boss-hp-current" class="text-sm font-black text-emerald-400">4,100</span>
+                <span class="text-slate-500 text-[10px]">/<span id="boss-hp-max">4,100</span></span>
+                <span id="remain-kg-badge" class="ml-1 text-[10px] font-bold text-orange-400">(あと4.1kg)</span>
+              </div>
+            </div>
+            <!-- HPバー本体 -->
+            <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden p-0.5 border border-slate-700/70">
+              <div id="boss-hp-bar" class="h-full rounded-full bg-gradient-to-r from-emerald-500 via-emerald-400 to-orange-400 transition-all duration-700 ease-out" style="width: 100%;"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3つの主要ステータス -->
+      <div class="grid grid-cols-3 gap-2 mt-2">
+        <div class="bg-darkbg/70 border border-slate-800/90 rounded-xl py-1.5 px-2 text-center">
+          <p class="text-[10px] font-semibold text-slate-400">現在体重</p>
+          <p class="text-base font-black text-white"><span id="stat-current-weight">74.0</span><span class="text-[11px] font-normal text-slate-400 ml-0.5">kg</span></p>
+        </div>
+        <div class="bg-darkbg/70 border border-slate-800/90 rounded-xl py-1.5 px-2 text-center">
+          <p class="text-[10px] font-semibold text-slate-400">スタート比</p>
+          <p id="stat-total-diff" class="text-base font-black text-emerald-400">0.0<span class="text-[11px] font-normal ml-0.5">kg</span></p>
+        </div>
+        <div class="bg-darkbg/70 border border-slate-800/90 rounded-xl py-1.5 px-2 text-center">
+          <p class="text-[10px] font-semibold text-slate-400">現在BMI</p>
+          <p class="text-base font-black text-orange-400"><span id="stat-bmi">25.6</span></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ② 超シンプル・サッと体重入力パネル（スクロール不要で即入力） -->
+    <section class="bg-cardbg border border-cardborder rounded-3xl p-3.5 shadow-lg space-y-2.5">
+      <div class="flex items-center justify-between">
+        <h3 class="text-xs font-extrabold text-white flex items-center gap-1.5">
+          <span class="text-orange-500">⚔️</span> 今日の体重を入力して攻撃
+        </h3>
+        <span id="today-date-label" class="text-[11px] font-semibold text-slate-400"></span>
+      </div>
+
+      <!-- 体重ステッパー入力 -->
+      <div class="flex items-center gap-2">
+        <button type="button" onclick="adjustWeight(-0.1)" class="w-12 h-11 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold text-base flex items-center justify-center active:scale-95 transition">
+          -0.1
+        </button>
+        <div class="relative flex-1">
+          <input type="number" id="weight-input" step="0.1" min="40" max="150" placeholder="74.0"
+            class="w-full h-11 bg-darkbg border-2 border-slate-700 focus:border-orange-500 rounded-2xl text-center text-2xl font-black text-white outline-none transition" />
+        </div>
+        <button type="button" onclick="adjustWeight(0.1)" class="w-12 h-11 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold text-base flex items-center justify-center active:scale-95 transition">
+          +0.1
+        </button>
+      </div>
+
+      <!-- 決定＆攻撃ボタン -->
+      <button type="button" onclick="submitRecord()"
+        class="w-full py-3 rounded-2xl bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-400 hover:to-amber-400 text-slate-950 font-black text-sm shadow-lg shadow-orange-500/25 active:scale-[0.98] transition flex items-center justify-center gap-2">
+        <span>⚔️ 記録して攻撃する！</span>
+      </button>
+    </section>
+
+    <!-- ③ 体重推移グラフ -->
+    <section class="bg-cardbg border border-cardborder rounded-3xl p-4 shadow-lg">
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="text-sm font-extrabold text-white flex items-center gap-1.5">
+          <span class="text-emerald-400">📈</span> 体重の推移グラフ
+        </h3>
+        <div class="flex items-center gap-3 text-[10px] text-slate-400">
+          <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-orange-500"></span>体重</span>
+          <span class="flex items-center gap-1"><span class="w-3 border-t border-dashed border-emerald-400"></span>次の関門</span>
+        </div>
+      </div>
+      <div class="relative w-full h-48">
+        <canvas id="weightChart"></canvas>
+      </div>
+    </section>
+
+    <!-- ④ 攻略ロードマップ -->
+    <section class="bg-cardbg border border-cardborder rounded-3xl p-4 shadow-lg">
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="text-sm font-extrabold text-white flex items-center gap-1.5">
+          <span class="text-orange-400">🗺️</span> BMI20攻略ロードマップ
+        </h3>
+        <span id="overall-progress-text" class="text-xs font-bold text-emerald-400">全体進捗 0%</span>
+      </div>
+      <div id="roadmap-list" class="space-y-2"></div>
+    </section>
+
+  </div>
+
+  <!-- 履歴・設定モーダル -->
+  <div id="history-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-4">
+    <div class="bg-cardbg border border-cardborder rounded-3xl w-full max-w-md max-h-[82vh] flex flex-col overflow-hidden shadow-2xl">
+      <div class="p-4 border-b border-slate-800 flex items-center justify-between">
+        <h3 class="text-base font-extrabold text-white">記録履歴・データ設定</h3>
+        <button type="button" onclick="closeHistoryModal()" class="w-8 h-8 rounded-full bg-slate-800 text-slate-300 hover:text-white flex items-center justify-center">✕</button>
+      </div>
+
+      <div id="history-list" class="p-4 overflow-y-auto space-y-2 flex-1"></div>
+
+      <div class="p-4 border-t border-slate-800 bg-darkbg/60 space-y-2">
+        <button type="button" onclick="loadDemoData()" class="w-full py-2.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-300 text-xs font-bold transition">
+          🎮 デモ推移データを読み込んで動きを試す
+        </button>
+        <button type="button" onclick="resetAllData()" class="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-red-950/60 border border-slate-700 hover:border-red-500/50 text-slate-400 hover:text-red-300 text-xs font-bold transition">
+          🔄 データを初期状態（74.0kg）にリセット
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ==========================================
+    // 1. 基本定数・ステージ設定
+    // ==========================================
+    const STORAGE_KEY = 'akito_diet_quest_v1';
+    const HEIGHT_M = 1.70;
+    const START_WEIGHT = 74.0;
+    const FINAL_GOAL = 57.8; // BMI 20.0 未満
+    const REBOUND_THRESHOLD = 1.2; // 最低体重から+1.2kgでイエローカード
+
+    // 4つの攻略ステージ（ドラクエ風ポップモンスター）
+    const STAGES = [
+      {
+        stage: 1,
+        startWeight: 74.0,
+        targetWeight: 69.9,
+        name: 'おにぎりゴーレム',
+        subtitle: '70kgの壁を守護するレンガの巨人',
+        color: '#f97316',
+        svg: `<svg viewBox="0 0 120 120" class="w-24 h-24 drop-shadow-[0_6px_14px_rgba(249,115,22,0.45)]">
+                <!-- 頭の上のミニおにぎり -->
+                <path d="M50,18 Q60,4 70,18 L73,24 Q60,26 47,24 Z" fill="#ffffff" stroke="#1e293b" stroke-width="2.5"/>
+                <rect x="55" y="17" width="10" height="7" rx="1.5" fill="#1e293b"/>
+                <!-- 大きな腕（左右） -->
+                <rect x="12" y="42" width="18" height="44" rx="7" fill="#ea580c" stroke="#1e293b" stroke-width="3"/>
+                <line x1="12" y1="56" x2="30" y2="56" stroke="#1e293b" stroke-width="2.5"/>
+                <line x1="12" y1="70" x2="30" y2="70" stroke="#1e293b" stroke-width="2.5"/>
+                <rect x="90" y="42" width="18" height="44" rx="7" fill="#ea580c" stroke="#1e293b" stroke-width="3"/>
+                <line x1="90" y1="56" x2="108" y2="56" stroke="#1e293b" stroke-width="2.5"/>
+                <line x1="90" y1="70" x2="108" y2="70" stroke="#1e293b" stroke-width="2.5"/>
+                <!-- 胴体（レンガブロック風） -->
+                <rect x="28" y="34" width="64" height="58" rx="10" fill="#f97316" stroke="#1e293b" stroke-width="3.5"/>
+                <!-- レンガ模様 -->
+                <line x1="28" y1="54" x2="92" y2="54" stroke="#9a3412" stroke-width="2.5"/>
+                <line x1="28" y1="72" x2="92" y2="72" stroke="#9a3412" stroke-width="2.5"/>
+                <line x1="60" y1="54" x2="60" y2="72" stroke="#9a3412" stroke-width="2.5"/>
+                <line x1="45" y1="72" x2="45" y2="92" stroke="#9a3412" stroke-width="2.5"/>
+                <line x1="75" y1="72" x2="75" y2="92" stroke="#9a3412" stroke-width="2.5"/>
+                <!-- 頭（ドラクエゴーレム風の愛嬌ある顔） -->
+                <rect x="38" y="22" width="44" height="28" rx="8" fill="#fb923c" stroke="#1e293b" stroke-width="3.5"/>
+                <!-- くりっとした目 -->
+                <circle cx="50" cy="34" r="5" fill="#ffffff" stroke="#1e293b" stroke-width="2"/>
+                <circle cx="51" cy="34" r="2.2" fill="#0f172a"/>
+                <circle cx="70" cy="34" r="5" fill="#ffffff" stroke="#1e293b" stroke-width="2"/>
+                <circle cx="69" cy="34" r="2.2" fill="#0f172a"/>
+                <!-- ギザギザの口 -->
+                <path d="M47,43 L52,40 L56,43 L60,40 L64,43 L68,40 L73,43" stroke="#1e293b" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+                <!-- 足 -->
+                <rect x="34" y="92" width="20" height="14" rx="5" fill="#c2410c" stroke="#1e293b" stroke-width="3"/>
+                <rect x="66" y="92" width="20" height="14" rx="5" fill="#c2410c" stroke="#1e293b" stroke-width="3"/>
+              </svg>`
+      },
+      {
+        stage: 2,
+        startWeight: 69.9,
+        targetWeight: 64.9,
+        name: '甘味魔導士・シュガーメイジ',
+        subtitle: '停滞期の呪文を唱えるおかしな魔法使い',
+        color: '#10b981',
+        svg: `<svg viewBox="0 0 120 120" class="w-24 h-24 drop-shadow-[0_6px_14px_rgba(16,185,129,0.45)]">
+                <!-- 魔法の杖 -->
+                <line x1="96" y1="24" x2="96" y2="104" stroke="#f59e0b" stroke-width="4.5" stroke-linecap="round"/>
+                <circle cx="96" cy="22" r="8" fill="#f97316" stroke="#ffffff" stroke-width="2"/>
+                <!-- ローブの体 -->
+                <path d="M35,58 L85,58 L94,104 L26,104 Z" fill="#059669" stroke="#1e293b" stroke-width="3.5" stroke-linejoin="round"/>
+                <path d="M60,58 L60,104" stroke="#34d399" stroke-width="3"/>
+                <!-- モフモフの白いヒゲ -->
+                <path d="M38,48 Q35,76 60,82 Q85,76 82,48 Z" fill="#f8fafc" stroke="#1e293b" stroke-width="3"/>
+                <!-- 光る黄色い目（闇の中） -->
+                <rect x="42" y="40" width="36" height="14" rx="7" fill="#0f172a"/>
+                <circle cx="51" cy="47" r="4" fill="#facc15"/>
+                <circle cx="69" cy="47" r="4" fill="#facc15"/>
+                <!-- とんがり魔法帽子 -->
+                <path d="M24,42 Q60,34 96,42 Q80,36 74,34 L62,8 L46,34 Q36,36 24,42 Z" fill="#10b981" stroke="#1e293b" stroke-width="3.5" stroke-linejoin="round"/>
+                <path d="M45,33 Q60,30 75,33" stroke="#f97316" stroke-width="4" fill="none"/>
+              </svg>`
+      },
+      {
+        stage: 3,
+        startWeight: 64.9,
+        targetWeight: 59.9,
+        name: '菓子パン大魔王・ブレッドキング',
+        subtitle: '60kgの壁に君臨する誘惑の魔王',
+        color: '#f59e0b',
+        svg: `<svg viewBox="0 0 120 120" class="w-24 h-24 drop-shadow-[0_6px_14px_rgba(245,158,11,0.5)]">
+                <!-- 魔王のマント -->
+                <path d="M22,48 L98,48 L108,104 L12,104 Z" fill="#991b1b" stroke="#1e293b" stroke-width="3.5" stroke-linejoin="round"/>
+                <!-- ぽってりボディ -->
+                <ellipse cx="60" cy="70" rx="34" ry="34" fill="#f59e0b" stroke="#1e293b" stroke-width="3.5"/>
+                <ellipse cx="60" cy="74" rx="22" ry="20" fill="#fde68a"/>
+                <!-- ツノ -->
+                <path d="M34,42 Q22,24 38,26 Q42,32 44,38 Z" fill="#f8fafc" stroke="#1e293b" stroke-width="3"/>
+                <path d="M86,42 Q98,24 82,26 Q78,32 76,38 Z" fill="#f8fafc" stroke="#1e293b" stroke-width="3"/>
+                <!-- 王冠 -->
+                <path d="M44,34 L44,18 L53,26 L60,15 L67,26 L76,18 L76,34 Z" fill="#facc15" stroke="#1e293b" stroke-width="2.5" stroke-linejoin="round"/>
+                <!-- 悪役っぽいキリッとした目とニヤリ口 -->
+                <polygon points="41,48 55,54 41,56" fill="#ffffff" stroke="#1e293b" stroke-width="1.5"/>
+                <polygon points="79,48 65,54 79,56" fill="#ffffff" stroke="#1e293b" stroke-width="1.5"/>
+                <path d="M44,66 Q60,76 76,66" stroke="#1e293b" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+                <polygon points="49,68 52,74 55,69" fill="#ffffff"/>
+                <polygon points="71,68 68,74 65,69" fill="#ffffff"/>
+              </svg>`
+      },
+      {
+        stage: 4,
+        startWeight: 59.9,
+        targetWeight: 57.8,
+        name: 'BMI20の守護竜・スリムドラゴン',
+        subtitle: '理想の体型へのラストゲート！',
+        color: '#34d399',
+        svg: `<svg viewBox="0 0 120 120" class="w-24 h-24 drop-shadow-[0_6px_16px_rgba(52,211,153,0.6)]">
+                <!-- 翼（左右） -->
+                <path d="M36,56 L10,32 L18,62 L8,74 L36,76 Z" fill="#10b981" stroke="#1e293b" stroke-width="3" stroke-linejoin="round"/>
+                <path d="M84,56 L110,32 L102,62 L112,74 L84,76 Z" fill="#10b981" stroke="#1e293b" stroke-width="3" stroke-linejoin="round"/>
+                <!-- ドラゴンの体 -->
+                <ellipse cx="60" cy="74" rx="26" ry="28" fill="#34d399" stroke="#1e293b" stroke-width="3.5"/>
+                <ellipse cx="60" cy="78" rx="15" ry="18" fill="#fef08a"/>
+                <!-- 頭とツノ -->
+                <rect x="40" y="24" width="40" height="32" rx="14" fill="#34d399" stroke="#1e293b" stroke-width="3.5"/>
+                <polygon points="44,24 38,8 52,22" fill="#f97316" stroke="#1e293b" stroke-width="2.5"/>
+                <polygon points="76,24 82,8 68,22" fill="#f97316" stroke="#1e293b" stroke-width="2.5"/>
+                <!-- 凛々しくも可愛い目 -->
+                <circle cx="50" cy="38" r="5" fill="#ffffff" stroke="#1e293b" stroke-width="2"/>
+                <circle cx="51" cy="38" r="2.5" fill="#f97316"/>
+                <circle cx="70" cy="38" r="5" fill="#ffffff" stroke="#1e293b" stroke-width="2"/>
+                <circle cx="69" cy="38" r="2.5" fill="#f97316"/>
+                <path d="M50,48 Q60,53 70,48" stroke="#1e293b" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+              </svg>`
+      }
+    ];
+
+    const STAMP_LABELS = {
+      yuru: '🍙ゆるライン',
+      kami: '🔥神セーブ',
+      nosweet: '🚫甘味ゼロ',
+      nodrive: '🚗運転ノーeat'
+    };
+
+    // ==========================================
+    // 2. 状態管理（LocalStorage）
+    // ==========================================
+    let records = [];
+    let chartInstance = null;
+
+    function getTodayStr() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, '0');
+      const d = String(now.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function loadData() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          records = JSON.parse(raw);
+        }
+      } catch (e) {
+        console.error('Failed to load records:', e);
+      }
+      if (!records || records.length === 0) {
+        records = [
+          { date: getTodayStr(), weight: START_WEIGHT, stamps: [] }
+        ];
+        saveData();
+      }
+      records.sort((a, b) => a.date.localeCompare(b.date));
+    }
+
+    function saveData() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+      } catch (e) {
+        console.error('Failed to save records:', e);
+      }
+    }
+
+    // ==========================================
+    // 3. UI操作・入力ハンドラ
+    // ==========================================
+    function showToast(msg, icon = '⚔️') {
+      const toast = document.getElementById('toast');
+      document.getElementById('toast-msg').textContent = msg;
+      document.getElementById('toast-icon').textContent = icon;
+      toast.classList.remove('opacity-0', '-translate-y-4');
+      toast.classList.add('opacity-100', 'translate-y-0');
+
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => {
+        toast.classList.remove('opacity-100', 'translate-y-0');
+        toast.classList.add('opacity-0', '-translate-y-4');
+      }, 3200);
+    }
+
+    function adjustWeight(delta) {
+      const input = document.getElementById('weight-input');
+      let val = parseFloat(input.value);
+      if (isNaN(val)) {
+        val = records[records.length - 1].weight;
+      }
+      val = Math.round((val + delta) * 10) / 10;
+      input.value = val.toFixed(1);
+    }
+
+    function submitRecord() {
+      const input = document.getElementById('weight-input');
+      const newWeight = Math.round(parseFloat(input.value) * 10) / 10;
+
+      if (isNaN(newWeight) || newWeight < 35 || newWeight > 200) {
+        showToast('正しい体重を入力してね！', '⚠️');
+        return;
+      }
+
+      const today = getTodayStr();
+      const prevRecord = records[records.length - 1];
+      const prevWeight = prevRecord ? prevRecord.weight : START_WEIGHT;
+
+      const existingIdx = records.findIndex(r => r.date === today);
+      const comparisonWeight = (existingIdx !== -1 && records.length > 1)
+        ? records[records.length - 2].weight
+        : prevWeight;
+
+      if (existingIdx !== -1) {
+        records[existingIdx] = { date: today, weight: newWeight };
+      } else {
+        records.push({ date: today, weight: newWeight });
+      }
+      saveData();
+
+      // ダメージ計算（体重減少分 × 1000 DMG）
+      const weightDrop = Math.round((comparisonWeight - newWeight) * 10) / 10;
+      const totalDmg = weightDrop > 0 ? Math.round(weightDrop * 1000) : 0;
+
+      if (totalDmg > 0) {
+        triggerAttackVFX(totalDmg, weightDrop >= 0.3);
+        showToast(`ナイス減量！-${weightDrop.toFixed(1)}kg でボスに ${totalDmg.toLocaleString()} DMG！`, '⚔️');
+      } else if (weightDrop < 0) {
+        showToast(`記録完了！増えた分は72時間ルールで取り返そう💪`, '📝');
+      } else {
+        showToast(`体重を記録しました！現状キープも立派な一歩✨`, '✨');
+      }
+
+      renderAll();
+    }
+
+    function triggerAttackVFX(damage, isCrit) {
+      const avatar = document.getElementById('boss-avatar');
+      const slash = document.getElementById('slash-vfx');
+      const popupContainer = document.getElementById('damage-popup-container');
+
+      avatar.classList.remove('boss-hit');
+      void avatar.offsetWidth;
+      avatar.classList.add('boss-hit');
+
+      slash.classList.remove('hidden', 'slash-effect');
+      void slash.offsetWidth;
+      slash.classList.add('slash-effect');
+      setTimeout(() => slash.classList.add('hidden'), 450);
+
+      const pop = document.createElement('div');
+      pop.className = 'damage-popup whitespace-nowrap font-black text-center';
+      pop.innerHTML = `
+        ${isCrit ? '<div class="text-[10px] text-orange-400 tracking-widest">CRITICAL HIT!</div>' : ''}
+        <div class="text-2xl ${isCrit ? 'text-orange-400' : 'text-emerald-400'} drop-shadow-[0_2px_8px_rgba(0,0,0,0.9)]">
+          -${damage.toLocaleString()} DMG
+        </div>
+      `;
+      popupContainer.appendChild(pop);
+      setTimeout(() => pop.remove(), 1250);
+    }
+
+    // ==========================================
+    // 4. 画面レンダリング
+    // ==========================================
+    function renderAll() {
+      const latest = records[records.length - 1];
+      const currentWeight = latest.weight;
+
+      const input = document.getElementById('weight-input');
+      if (!input.value) {
+        input.value = currentWeight.toFixed(1);
+      }
+
+      let activeStage = STAGES[STAGES.length - 1];
+      for (const s of STAGES) {
+        if (currentWeight > s.targetWeight) {
+          activeStage = s;
+          break;
+        }
+      }
+
+      const stageSpan = Math.max(0.1, activeStage.startWeight - activeStage.targetWeight);
+      const remainKg = Math.max(0, Math.round((currentWeight - activeStage.targetWeight) * 10) / 10);
+      const maxHp = Math.round(stageSpan * 1000);
+      const currentHp = Math.min(maxHp, Math.max(0, Math.round(remainKg * 1000)));
+      const hpPercent = Math.min(100, Math.max(0, (currentHp / maxHp) * 100));
+
+      document.getElementById('stage-badge').textContent = `STAGE ${activeStage.stage} / 4`;
+      document.getElementById('stage-target-text').textContent = `${activeStage.targetWeight.toFixed(1)} kg`;
+      document.getElementById('boss-avatar').innerHTML = activeStage.svg;
+      document.getElementById('boss-name').textContent = currentWeight <= FINAL_GOAL ? '👑 BMI20完全制覇達成！' : activeStage.name;
+      document.getElementById('boss-subtitle').textContent = currentWeight <= FINAL_GOAL ? 'すべての関門を突破しました！おめでとう！' : activeStage.subtitle;
+      document.getElementById('boss-hp-current').textContent = currentHp.toLocaleString();
+      document.getElementById('boss-hp-max').textContent = maxHp.toLocaleString();
+      document.getElementById('remain-kg-badge').textContent = remainKg > 0 ? `(あと ${remainKg.toFixed(1)}kg)` : '(撃破完了！)';
+      document.getElementById('boss-hp-bar').style.width = `${hpPercent}%`;
+
+      document.getElementById('stat-current-weight').textContent = currentWeight.toFixed(1);
+      const totalDiff = Math.round((currentWeight - START_WEIGHT) * 10) / 10;
+      const diffEl = document.getElementById('stat-total-diff');
+      if (totalDiff <= 0) {
+        diffEl.innerHTML = `${totalDiff.toFixed(1)}<span class="text-xs font-normal ml-0.5">kg</span>`;
+        diffEl.className = 'text-lg font-black text-emerald-400 mt-0.5';
+      } else {
+        diffEl.innerHTML = `+${totalDiff.toFixed(1)}<span class="text-xs font-normal ml-0.5">kg</span>`;
+        diffEl.className = 'text-lg font-black text-orange-400 mt-0.5';
+      }
+
+      const bmi = currentWeight / (HEIGHT_M * HEIGHT_M);
+      document.getElementById('stat-bmi').textContent = bmi.toFixed(1);
+
+      const minWeight = Math.min(...records.map(r => r.weight));
+      const reboundAmount = Math.round((currentWeight - minWeight) * 10) / 10;
+      const yellowBanner = document.getElementById('yellow-card-banner');
+      if (reboundAmount >= REBOUND_THRESHOLD) {
+        yellowBanner.classList.remove('hidden');
+        document.getElementById('min-weight-text').textContent = `${minWeight.toFixed(1)}kg`;
+        document.getElementById('rebound-diff').textContent = `+${reboundAmount.toFixed(1)}kg`;
+      } else {
+        yellowBanner.classList.add('hidden');
+      }
+
+      renderRoadmap(currentWeight);
+      renderChart(activeStage.targetWeight);
+    }
+
+    function renderRoadmap(currentWeight) {
+      const totalGoalSpan = START_WEIGHT - FINAL_GOAL;
+      const clearedSpan = Math.max(0, START_WEIGHT - currentWeight);
+      const overallPct = Math.min(100, Math.round((clearedSpan / totalGoalSpan) * 100));
+      document.getElementById('overall-progress-text').textContent = `全体進捗 ${overallPct}%`;
+
+      const list = document.getElementById('roadmap-list');
+      list.innerHTML = STAGES.map(s => {
+        const isCleared = currentWeight <= s.targetWeight;
+        const isCurrent = !isCleared && currentWeight <= s.startWeight + 0.5 && (s.stage === 1 || currentWeight <= STAGES[s.stage - 2].targetWeight);
+        return `
+          <div class="flex items-center justify-between p-2.5 rounded-2xl border ${
+            isCleared
+              ? 'bg-emerald-950/30 border-emerald-500/40 text-emerald-300'
+              : isCurrent
+                ? 'bg-orange-950/30 border-orange-500/50 text-white'
+                : 'bg-darkbg/60 border-slate-800/80 text-slate-500'
+          }">
+            <div class="flex items-center gap-2.5">
+              <span class="text-sm">${isCleared ? '✅' : isCurrent ? '⚔️' : '🔒'}</span>
+              <div>
+                <div class="text-xs font-bold">${s.name}</div>
+                <div class="text-[10px] opacity-80">突破条件: ${s.targetWeight.toFixed(1)} kg 以下</div>
+              </div>
+            </div>
+            <span class="text-[11px] font-extrabold px-2 py-0.5 rounded-lg ${
+              isCleared ? 'bg-emerald-500/20 text-emerald-400' : isCurrent ? 'bg-orange-500/20 text-orange-400' : 'bg-slate-800 text-slate-500'
+            }">
+              ${isCleared ? '撃破済' : isCurrent ? '挑戦中' : `STAGE ${s.stage}`}
+            </span>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderChart(nextTarget) {
+      const canvas = document.getElementById('weightChart');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      const labels = records.map(r => r.date.slice(5).replace('-', '/'));
+      const dataPoints = records.map(r => r.weight);
+      const targetLine = records.map(() => nextTarget);
+
+      if (chartInstance) {
+        chartInstance.destroy();
+      }
+
+      const gradient = ctx.createLinearGradient(0, 0, 0, 200);
+      gradient.addColorStop(0, 'rgba(249, 115, 22, 0.35)');
+      gradient.addColorStop(1, 'rgba(249, 115, 22, 0.0)');
+
+      chartInstance = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels,
+          datasets: [
+            {
+              label: '体重 (kg)',
+              data: dataPoints,
+              borderColor: '#f97316',
+              backgroundColor: gradient,
+              borderWidth: 3,
+              pointBackgroundColor: '#f97316',
+              pointBorderColor: '#090d16',
+              pointBorderWidth: 2,
+              pointRadius: 4,
+              pointHoverRadius: 6,
+              fill: true,
+              tension: 0.3
+            },
+            {
+              label: '次の関門',
+              data: targetLine,
+              borderColor: '#10b981',
+              borderWidth: 1.5,
+              borderDash: [5, 5],
+              pointRadius: 0,
+              fill: false
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              backgroundColor: '#131b2e',
+              titleColor: '#94a3b8',
+              bodyColor: '#ffffff',
+              borderColor: '#f97316',
+              borderWidth: 1,
+              padding: 10,
+              displayColors: false,
+              callbacks: {
+                label: (c) => `${c.parsed.y.toFixed(1)} kg`
+              }
+            }
+          },
+          scales: {
+            x: {
+              grid: { color: 'rgba(51, 65, 85, 0.25)' },
+              ticks: { color: '#64748b', font: { size: 10 } }
+            },
+            y: {
+              grid: { color: 'rgba(51, 65, 85, 0.25)' },
+              ticks: { color: '#94a3b8', font: { size: 10 } },
+              suggestedMin: Math.min(...dataPoints, nextTarget) - 0.8,
+              suggestedMax: Math.max(...dataPoints) + 0.8
+            }
+          }
+        }
+      });
+    }
+
+    // ==========================================
+    // 5. 履歴モーダル＆デモ機能
+    // ==========================================
+    function openHistoryModal() {
+      const modal = document.getElementById('history-modal');
+      const list = document.getElementById('history-list');
+
+      const reversed = [...records].reverse();
+      list.innerHTML = reversed.map(r => {
+        return `
+          <div class="bg-darkbg border border-slate-800 rounded-2xl p-3 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+              <span class="text-xs font-bold text-slate-400">${r.date}</span>
+              <span class="text-base font-black text-white">${r.weight.toFixed(1)} kg</span>
+            </div>
+            ${records.length > 1 ? `
+              <button type="button" onclick="deleteRecord('${r.date}')" class="text-xs text-slate-500 hover:text-red-400 px-2 py-1">削除</button>
+            ` : ''}
+          </div>
+        `;
+      }).join('');
+
+      modal.classList.remove('hidden');
+    }
+
+    function closeHistoryModal() {
+      document.getElementById('history-modal').classList.add('hidden');
+    }
+
+    function deleteRecord(dateStr) {
+      if (records.length <= 1) return;
+      records = records.filter(r => r.date !== dateStr);
+      saveData();
+      renderAll();
+      openHistoryModal();
+      showToast(`${dateStr} の記録を削除しました`, '🗑️');
+    }
+
+    function loadDemoData() {
+      const baseDate = new Date();
+      const demoWeights = [74.0, 73.7, 73.4, 73.6, 73.1, 72.6, 72.2];
+      records = demoWeights.map((w, i) => {
+        const d = new Date(baseDate);
+        d.setDate(baseDate.getDate() - (demoWeights.length - 1 - i));
+        const ds = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        return { date: ds, weight: w };
+      });
+      saveData();
+      document.getElementById('weight-input').value = records[records.length - 1].weight.toFixed(1);
+      renderAll();
+      closeHistoryModal();
+      showToast('デモの7日間データを読み込みました！', '🎮');
+    }
+
+    function resetAllData() {
+      records = [{ date: getTodayStr(), weight: START_WEIGHT }];
+      saveData();
+      document.getElementById('weight-input').value = START_WEIGHT.toFixed(1);
+      renderAll();
+      closeHistoryModal();
+      showToast('74.0kgの初期状態にリセットしました！', '🔄');
+    }
+
+    // 初期化実行
+    window.addEventListener('DOMContentLoaded', () => {
+      document.getElementById('today-date-label').textContent = getTodayStr().replace(/-/g, '/');
+      loadData();
+      renderAll();
+    });
+  </script>
+</body>
+</html>
