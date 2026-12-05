@@ -4,6 +4,13 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>DIET QUEST - BMI20攻略ボード</title>
+  <!-- ホーム画面追加（PWA・Webクリップ）用設定 -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="DIET QUEST" />
+  <meta name="theme-color" content="#090d16" />
+  <link id="app-icon" rel="icon" type="image/png" />
+  <link id="apple-touch-icon" rel="apple-touch-icon" />
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Chart.js -->
@@ -810,7 +817,96 @@
     }
 
     // 初期化実行
+    function setupAppIcon() {
+      try {
+        const canvas = document.createElement('canvas');
+        canvas.width = 512;
+        canvas.height = 512;
+        const ctx = canvas.getContext('2d');
+
+        // 背景（ダークネイビーグラデーション）
+        const bgGrad = ctx.createLinearGradient(0, 0, 512, 512);
+        bgGrad.addColorStop(0, '#131b2e');
+        bgGrad.addColorStop(1, '#090d16');
+        ctx.fillStyle = bgGrad;
+        ctx.fillRect(0, 0, 512, 512);
+
+        // オレンジの外枠グロー
+        ctx.strokeStyle = '#f97316';
+        ctx.lineWidth = 22;
+        ctx.strokeRect(24, 24, 464, 464);
+
+        // 背後の斜め剣（エメラルドグリーンアクセント）
+        ctx.save();
+        ctx.translate(256, 256);
+        ctx.rotate(Math.PI / 4);
+        ctx.fillStyle = '#10b981';
+        ctx.fillRect(-14, -185, 28, 280);
+        ctx.fillStyle = '#f97316';
+        ctx.fillRect(-55, 75, 110, 22);
+        ctx.fillStyle = '#cbd5e1';
+        ctx.fillRect(-12, 97, 24, 65);
+        ctx.restore();
+
+        // 中央のポップなおにぎりアイコン
+        ctx.beginPath();
+        ctx.moveTo(256, 125);
+        ctx.quadraticCurveTo(385, 345, 360, 375);
+        ctx.quadraticCurveTo(256, 395, 152, 375);
+        ctx.quadraticCurveTo(127, 345, 256, 125);
+        ctx.closePath();
+        ctx.fillStyle = '#ffffff';
+        ctx.fill();
+        ctx.lineWidth = 14;
+        ctx.strokeStyle = '#1e293b';
+        ctx.stroke();
+
+        // 海苔
+        ctx.fillStyle = '#1e293b';
+        ctx.beginPath();
+        ctx.roundRect(204, 290, 104, 88, 14);
+        ctx.fill();
+
+        // 可愛い目と口
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath();
+        ctx.arc(224, 245, 13, 0, Math.PI * 2);
+        ctx.arc(288, 245, 13, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = '#f97316';
+        ctx.lineWidth = 10;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.arc(256, 255, 18, 0.15 * Math.PI, 0.85 * Math.PI);
+        ctx.stroke();
+
+        // Data URLをアイコンとManifestに設定
+        const pngUrl = canvas.toDataURL('image/png');
+        document.getElementById('app-icon').href = pngUrl;
+        document.getElementById('apple-touch-icon').href = pngUrl;
+
+        const manifest = {
+          name: 'DIET QUEST - BMI20攻略ボード',
+          short_name: 'DIET QUEST',
+          start_url: '.',
+          display: 'standalone',
+          background_color: '#090d16',
+          theme_color: '#090d16',
+          icons: [{ src: pngUrl, sizes: '512x512', type: 'image/png' }]
+        };
+        const manifestBlob = new Blob([JSON.stringify(manifest)], { type: 'application/json' });
+        const manifestLink = document.createElement('link');
+        manifestLink.rel = 'manifest';
+        manifestLink.href = URL.createObjectURL(manifestBlob);
+        document.head.appendChild(manifestLink);
+      } catch (e) {
+        console.error('Icon setup failed:', e);
+      }
+    }
+
     window.addEventListener('DOMContentLoaded', () => {
+      setupAppIcon();
       document.getElementById('today-date-label').textContent = getTodayStr().replace(/-/g, '/');
       loadData();
       renderAll();
